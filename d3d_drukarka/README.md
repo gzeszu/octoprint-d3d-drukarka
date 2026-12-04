@@ -7,6 +7,8 @@ Wtyczka OctoPrint dla jednej drukarki (Ender 3 V2 użytkownika, projekt Druk 3d)
 - Kolejka: folder `kolejka`, zakładka „Kolejka”, start teraz / o godzinie / koniec o godzinie, reguła pustego stołu, przeniesienie do `wydrukowane`.
 - Licznik mesha (próg 20, zerowanie przez `G29 P1`), webhook HA, API dla HA.
 
+1.2.1: druk przerwany bez zdarzenia końca (zanik prądu, restart lub zabicie OctoPrint w trakcie druku) — znacznik „druk w toku” w `dane.json` od `PRINT_STARTED` do `PRINT_DONE`/`FAILED`/`CANCELLED`; obecny przy starcie wtyczki → wszystkie zadania uzbrojone wstrzymane, webhook `druk_przerwany` (pola `czas_startu`, `czas_wykrycia`, `wstrzymane_zadania`), trwałe okienko „Druk przerwany – sprawdź stół”, plik traci znacznik „ze slicera”.
+
 1.2.0: pliki ze slicera (klucze aplikacji `Orca`, `Cura` — stała `KLUCZE_SLICERA`) trafiają same do `kolejka`, gdy przyszły bez startu, przy zajętej drukarce albo przy nieudanym starcie (okienko do zamknięcia, webhooki `upload_bez_startu` / `filament_brak_start` / `start_nieudany`); udany wydruk prosto ze slicera → `wydrukowane`.
 
 1.1.0: webhook `upload_bez_startu`; trzy czasy (czekanie po włączeniu 5–60 s, limit „Operational” 30–180 s, wyłączenie po bezczynności 5–240 min) w ustawieniach, z walidacją w API.

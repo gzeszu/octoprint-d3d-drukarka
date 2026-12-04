@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+# Atrapa rclone do testu synchronizacji: "Dysk" = katalog $ATRAPA_DYSK (bez dostepu do Google Drive).
+import datetime
+import hashlib
+import json
+import os
+import shutil
+import sys
+
+dysk = os.environ["ATRAPA_DYSK"]
+a = sys.argv[1:]
+
+if a[:1] == ["version"]:
+    print("rclone v0.0-atrapa")
+elif a[:1] == ["lsjson"]:
+    wynik = []
+    for n in sorted(os.listdir(dysk)):
+        p = os.path.join(dysk, n)
+        if not os.path.isfile(p):
+            continue
+        st = os.stat(p)
+        wynik.append({
+            "Path": n,
+            "Name": n,
+            "Size": st.st_size,
+            "ModTime": datetime.datetime.fromtimestamp(st.st_mtime).astimezone().isoformat(),
+            "IsDir": False,
+            "ID": hashlib.md5(n.encode()).hexdigest(),
+        })
+    print(json.dumps(wynik))
+elif a[:2] == ["backend", "copyid"]:
+    _, _, remote, fid, cel = a[:5]
+    for n in os.listdir(dysk):
+        if hashlib.md5(n.encode()).hexdigest() == fid:
+            shutil.copy(os.path.join(dysk, n), os.path.join(cel, n))
+            break
+    else:
+        print("nie ma pliku o ID %s" % fid, file=sys.stderr)
+        sys.exit(3)
+else:
+    print("atrapa: nieobslugiwane %s" % a, file=sys.stderr)
+    sys.exit(2)

@@ -16,7 +16,7 @@ LGPIO_ARMV7_PY311 = (
 
 setup(
     name="OctoPrint-D3dDrukarka",
-    version="1.2.0",
+    version="1.2.1",
     description="Zasilanie (przekaznik), czujnik filamentu i kolejka dla Ender 3 V2 (projekt Druk 3d)",
     license="AGPLv3",
     packages=["octoprint_d3d_drukarka"],

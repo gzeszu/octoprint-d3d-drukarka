@@ -3,6 +3,7 @@
 
 Zastepuje PSU Control + PSU Control - RPi.GPIO, Filament Sensor Simplified i Print Scheduler.
 Specyfikacja: wtyczka-psu-czujnik-v2.md (projekt Druk 3d), zlecenie D3D-20261202-1020.
+1.2.1 (zlecenie D3D-20261203-2231): druk przerwany bez zdarzenia konca -> zadania wstrzymane.
 
 Wzory (pomysly, nie kopiowany kod): kantlivelong/OctoPrint-PSUControl (AGPLv3),
 jescholl/OctoPrint-PSUControl (AGPLv3; wlacz -> polacz -> czekaj -> start po uploadzie),
@@ -95,7 +96,13 @@ ZDARZENIA_WEBHOOK = (
     "druk_anulowany",
     "mesh_przypomnienie",
     "upload_bez_startu",
+    "druk_przerwany",  # 1.2.1: przy starcie wtyczki znacznik "druk w toku" (zanik pradu, restart, kill)
 )
+
+# 1.2.1: webhook druk_przerwany wysylany przy starcie OctoPrint (np. po zaniku pradu siec Pi moze
+# jeszcze nie dzialac) - kilka prob z przerwa; pozostale zdarzenia - jedna proba jak dotad.
+WEBHOOK_PROBY_PO_STARCIE = 4
+WEBHOOK_PRZERWA_S = 15
 
 TAGI = {"source:plugin", "plugin:d3d_drukarka"}
 
@@ -169,12 +176,14 @@ class D3dDrukarkaPlugin(
         self._ponowne_pauzy = 0
         self._ostrzezenie_po_wznowieniu_wyslane = False
         self._wlasny_start_do = 0.0  # monotonic: do kiedy PRINT_STARTED pochodzi z naszej sciezki startu
+        self._zamykanie = False  # 1.2.1: po SHUTDOWN zdarzenia konca druku nie kasuja znacznika "druk w toku"
 
     # ------------------------------------------------------------------ start / stop
 
     def on_after_startup(self):
         folder = self.get_plugin_data_folder()
         self._dane = logika.Dane(folder)
+        przerwany = self._sprawdz_przerwany_druk()  # 1.2.1 - przed regula minionego czasu i przed watkami
         for z in self._dane.po_restarcie():
             self._logger.info("Zadanie %s (%s) wstrzymane po restarcie: %s", z["id"], z["plik"], z["przyczyna"])
 
@@ -189,11 +198,52 @@ class D3dDrukarkaPlugin(
             self._logger.exception("GPIO niedostepne - zasilanie i czujnik nie dzialaja")
 
         self._utworz_foldery()
+        if przerwany is not None:
+            self._zglos_przerwany_druk(*przerwany)
 
         threading.Thread(target=self._watek_czujnika, name="d3d-czujnik", daemon=True).start()
         threading.Thread(target=self._watek_zegara, name="d3d-zegar", daemon=True).start()
 
+    def _sprawdz_przerwany_druk(self):
+        """1.2.1: znacznik "druk w toku" z poprzedniego uruchomienia -> druk przerwany bez DONE/FAILED/CANCELLED.
+
+        (a) wszystkie zadania uzbrojone -> wstrzymane, (d) plik traci znacznik "ze slicera".
+        Zwraca (druk, wstrzymane, czas wykrycia) albo None. Webhook i okienko - _zglos_przerwany_druk.
+        """
+        wykryto = time.time()
+        druk, wstrzymane = self._dane.po_przerwanym_druku("druk przerwany bez zakończenia - sprawdź stół i potwierdź pusty stół")
+        if druk is None:
+            return None
+        self._logger.warning(
+            "Druk przerwany bez zdarzenia konca: %s (start %s); wstrzymane zadania: %s",
+            druk.get("plik"), czas_tekst(druk.get("start")), ", ".join(z["id"] for z in wstrzymane) or "brak",
+        )
+        return druk, wstrzymane, wykryto
+
+    def _zglos_przerwany_druk(self, druk, wstrzymane, wykryto):
+        """(b) webhook druk_przerwany, (c) trwale okienko "Druk przerwany – sprawdź stół"."""
+        plik = druk.get("plik")
+        start = czas_tekst(druk.get("start"))
+        przyczyna = "OctoPrint zamknięty w trakcie druku (restart, awaria lub zanik prądu); start %s; wstrzymane zadania: %d" % (
+            start, len(wstrzymane)
+        )
+        self._webhook(
+            "druk_przerwany", plik, przyczyna,
+            dodatkowe={"czas_startu": start, "czas_wykrycia": czas_tekst(wykryto), "wstrzymane_zadania": len(wstrzymane)},
+            proby=WEBHOOK_PROBY_PO_STARCIE,
+        )
+        tekst = (
+            "%s: druk rozpoczęty %s nie został zakończony – OctoPrint zamknięto w trakcie druku "
+            "(restart, awaria lub zanik prądu). Wykryto %s. Sprawdź i opróżnij stół." % (plik, start, czas_tekst(wykryto))
+        )
+        if wstrzymane:
+            tekst += " Wstrzymane zadania (%d): %s – potwierdź pusty stół w zakładce Kolejka." % (
+                len(wstrzymane), ", ".join(z["plik"] for z in wstrzymane)
+            )
+        self._dodaj_powiadomienie("error", "Druk przerwany – sprawdź stół", tekst, plik)
+
     def on_shutdown(self):
+        self._zamykanie = True
         self._koniec.set()
         self._przerwij_start.set()
         if self._gpio is not None:
@@ -277,7 +327,8 @@ class D3dDrukarkaPlugin(
             self._identifier, {"typ": "powiadomienie", "poziom": poziom, "tytul": tytul, "tekst": tekst}
         )
 
-    def _webhook(self, zdarzenie, plik=None, przyczyna=None):
+    def _webhook(self, zdarzenie, plik=None, przyczyna=None, dodatkowe=None, proby=1):
+        """dodatkowe: pola dopisane do tresci (od 1.2.1 tylko druk_przerwany); proby: ile prob przy bledzie sieci."""
         if zdarzenie not in ZDARZENIA_WEBHOOK:
             raise ValueError(zdarzenie)
         if not self._settings.get_boolean(["ha_powiadomienia"]):
@@ -291,17 +342,22 @@ class D3dDrukarkaPlugin(
             "czas": czas_tekst(time.time()),
             "przyczyna": przyczyna,
         }
+        tresc.update(dodatkowe or {})
 
         def wyslij():
             import requests
 
-            try:
-                r = requests.post(adres, json=tresc, timeout=10)
-                if r.status_code >= 400:
-                    self._logger.warning("Webhook HA %s: odpowiedz HTTP %s", zdarzenie, r.status_code)
-            except Exception as e:
-                # adresu nie logujemy (tajny identyfikator)
-                self._logger.warning("Webhook HA %s nie wyslany: %s", zdarzenie, type(e).__name__)
+            for proba in range(1, proby + 1):
+                try:
+                    r = requests.post(adres, json=tresc, timeout=10)
+                    if r.status_code >= 400:
+                        self._logger.warning("Webhook HA %s: odpowiedz HTTP %s", zdarzenie, r.status_code)
+                    return
+                except Exception as e:
+                    # adresu nie logujemy (tajny identyfikator)
+                    self._logger.warning("Webhook HA %s nie wyslany (proba %d/%d): %s", zdarzenie, proba, proby, type(e).__name__)
+                if proba < proby and self._koniec.wait(WEBHOOK_PRZERWA_S):
+                    return
 
         threading.Thread(target=wyslij, name="d3d-webhook", daemon=True).start()
 
@@ -961,6 +1017,10 @@ class D3dDrukarkaPlugin(
 
     def on_event(self, event, payload):
         payload = payload or {}
+        if event == Events.SHUTDOWN:
+            self._zamykanie = True  # 1.2.1: zamykanie OctoPrint w trakcie druku = druk przerwany
+        elif event in (Events.PRINT_DONE, Events.PRINT_FAILED, Events.PRINT_CANCELLED):
+            self._skasuj_druk_w_toku(event)
         if event == Events.UPLOAD:
             self._po_uploadzie(payload)
         elif event == Events.PRINT_STARTED:
@@ -1017,10 +1077,26 @@ class D3dDrukarkaPlugin(
             # upload z innego zrodla (strona WWW, inny klucz) - bez przenoszenia, tylko informacja
             self._dodaj_powiadomienie("notice", "Plik zapisany bez startu", "%s: %s" % (plik, przyczyna), plik)
 
+    def _skasuj_druk_w_toku(self, event):
+        """1.2.1: druk zakonczony zdarzeniem OctoPrint -> znacznik "druk w toku" skasowany.
+
+        Nie w trakcie zamykania OctoPrint: wtedy druk jest przerwany i znacznik ma przetrwac do startu.
+        """
+        if self._dane is None or self._zamykanie:
+            return
+        with self._dane.lock:
+            if self._dane.druk_w_toku is not None:
+                self._dane.druk_w_toku = None
+                self._dane.zapisz()
+        self._logger.info("Znacznik druku w toku skasowany (%s)", event)
+
     def _po_starcie_druku(self, payload):
         if self._dane is not None:
             with self._dane.lock:
-                self._dane.ostatni_start_druku = time.time()
+                teraz = time.time()
+                self._dane.ostatni_start_druku = teraz
+                # 1.2.1: znacznik "druk w toku" - w tym samym zapisie co czas startu
+                self._dane.druk_w_toku = {"plik": payload.get("path"), "start": teraz, "origin": payload.get("origin")}
                 self._dane.zapisz()
         self._bezczynny_od = None
         self._ponowne_pauzy = 0
