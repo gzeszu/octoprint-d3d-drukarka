@@ -1,0 +1,74 @@
+<form class="form-horizontal" onsubmit="return false;">
+    <h4>Powiadomienia do Home Assistant</h4>
+    <div class="control-group">
+        <div class="controls">
+            <label class="checkbox">
+                <input type="checkbox" data-bind="checked: settings.settings.plugins.d3d_drukarka.ha_powiadomienia"> Wysyłaj zdarzenia na webhook HA
+            </label>
+        </div>
+    </div>
+    <div class="control-group">
+        <label class="control-label">Adres webhooka HA</label>
+        <div class="controls">
+            <input type="password" class="input-xxlarge" autocomplete="off" data-bind="value: settings.settings.plugins.d3d_drukarka.ha_webhook" placeholder="http://homeassistant.local:8123/api/webhook/...">
+            <span class="help-block">Zawiera tajny identyfikator — nie wklejaj go do notatek ani wiadomości.</span>
+        </div>
+    </div>
+
+    <h4>Czasy</h4>
+    <div class="control-group">
+        <label class="control-label" for="d3d-czas-po-wlaczeniu">Czekanie po włączeniu zasilania</label>
+        <div class="controls">
+            <div class="input-append">
+                <input id="d3d-czas-po-wlaczeniu" type="number" min="5" max="60" step="1" class="input-mini" data-bind="value: settings.settings.plugins.d3d_drukarka.czas_po_wlaczeniu_s">
+                <span class="add-on">s</span>
+            </div>
+            <span class="help-block">Tyle czeka wtyczka po włączeniu przekaźnika, zanim połączy się z drukarką (<span data-bind="text: zakres('czas_po_wlaczeniu_s')"></span>).</span>
+        </div>
+    </div>
+    <div class="control-group">
+        <label class="control-label" for="d3d-limit-operational">Limit na „Operational”</label>
+        <div class="controls">
+            <div class="input-append">
+                <input id="d3d-limit-operational" type="number" min="30" max="180" step="1" class="input-mini" data-bind="value: settings.settings.plugins.d3d_drukarka.limit_operational_s">
+                <span class="add-on">s</span>
+            </div>
+            <span class="help-block">Jeśli drukarka nie będzie gotowa w tym czasie od połączenia, start zostaje przerwany (<span data-bind="text: zakres('limit_operational_s')"></span>).</span>
+        </div>
+    </div>
+    <div class="control-group">
+        <label class="control-label" for="d3d-bezczynnosc">Wyłączenie po bezczynności</label>
+        <div class="controls">
+            <div class="input-append">
+                <input id="d3d-bezczynnosc" type="number" min="5" max="240" step="1" class="input-mini" data-bind="value: settings.settings.plugins.d3d_drukarka.bezczynnosc_min">
+                <span class="add-on">min</span>
+            </div>
+            <span class="help-block">Bez druku przez tyle minut — wyłączenie, gdy dysza i stół &lt; 40 °C (<span data-bind="text: zakres('bezczynnosc_min')"></span>). Zmiana działa od razu po „Save”.</span>
+        </div>
+    </div>
+
+    <h4>Licznik mesha</h4>
+    <div class="control-group">
+        <label class="control-label">Wydruki od ostatniego mesha</label>
+        <div class="controls">
+            <strong data-bind="text: meshLicznik"></strong> / <span data-bind="text: meshProg"></span>
+            <button class="btn btn-small" data-bind="click: zerujMesh">Wyzeruj</button>
+            <span class="help-block">Zeruje się też samo po wysłaniu <code>G29 P1</code>.</span>
+        </div>
+    </div>
+
+    <h4>Czujnik filamentu (BCM 22)</h4>
+    <div class="control-group">
+        <label class="control-label">Stan</label>
+        <div class="controls">
+            <strong data-bind="text: filament"></strong>
+            <button class="btn btn-small" data-bind="click: testCzujnika">Test czujnika</button>
+            <span id="d3d-wynik-testu" class="help-block" data-bind="text: wynikTestu"></span>
+        </div>
+    </div>
+
+    <h4>GPIO</h4>
+    <p>Tryb: <strong data-bind="text: gpio() || 'niedostępne'"></strong>
+        <span class="text-error" data-bind="visible: blad_gpio, text: blad_gpio"></span></p>
+    <p class="muted">Piny, temperatura wyłączenia (40 °C), filtr czujnika, akcja końca filamentu i próg mesha są stałymi na początku pliku wtyczki.</p>
+</form>

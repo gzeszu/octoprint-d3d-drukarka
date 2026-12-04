@@ -1,0 +1,78 @@
+<div class="d3d-kolejka">
+    <div class="d3d-pasek">
+        <button class="btn btn-small" data-bind="click: odswiez"><i class="fas fa-sync"></i> Odśwież</button>
+        <span>Zasilanie: <strong data-bind="text: zasilanie() ? 'włączone' : 'wyłączone'"></strong></span>
+        <span>Drukarka: <strong data-bind="text: stan_drukarki"></strong></span>
+        <span>Filament: <strong data-bind="text: filament"></strong></span>
+        <span data-bind="visible: start_w_toku()">Start w toku: <strong data-bind="text: opisStartu"></strong></span>
+    </div>
+
+    <h4>Pliki w kolejce (folder <code>kolejka</code>)</h4>
+    <p data-bind="visible: kolejka().length === 0"><em>Kolejka jest pusta.</em></p>
+    <table class="table table-condensed table-hover" data-bind="visible: kolejka().length > 0">
+        <thead>
+            <tr><th></th><th>Plik</th><th>Czas</th><th>Filament</th><th>Dodano</th><th>Akcje</th></tr>
+        </thead>
+        <tbody data-bind="foreach: kolejka">
+            <tr data-bind="css: {'info': $parent.wybrany() === plik}">
+                <td class="d3d-miniatura">
+                    <img data-bind="visible: miniatura, attr: {src: miniatura ? (BASEURL + miniatura) : ''}" alt="">
+                </td>
+                <td data-bind="text: nazwa"></td>
+                <td data-bind="text: $parent.formatCzas(czas_s)"></td>
+                <td data-bind="text: filament_m ? (filament_m + ' m') : '-'"></td>
+                <td data-bind="text: $parent.formatData(dodano)"></td>
+                <td class="d3d-akcje">
+                    <button class="btn btn-mini btn-primary" data-bind="click: $parent.startTeraz, enable: $parent.mozeStartowac">Start teraz</button>
+                    <button class="btn btn-mini" data-bind="click: $parent.wybierzStartO">Start o godzinie</button>
+                    <button class="btn btn-mini" data-bind="click: $parent.wybierzKoniecO, enable: czas_s">Koniec o godzinie</button>
+                    <button class="btn btn-mini btn-danger" data-bind="click: $parent.usunZKolejki">Usuń z kolejki</button>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="d3d-uzbrajanie well" data-bind="visible: wybrany()">
+        <h4>Uzbrój: <span data-bind="text: wybrany"></span></h4>
+        <div class="form-inline">
+            <label data-bind="text: tryb() === 'koniec_o' ? 'Koniec o:' : 'Start o:'"></label>
+            <input type="datetime-local" step="60" data-bind="value: czasWybrany">
+            <span data-bind="visible: tryb() === 'koniec_o' && przewidywanyStart()">
+                (start ok. <strong data-bind="text: przewidywanyStart"></strong>)
+            </span>
+        </div>
+        <p>Sprawdź na zdjęciu, czy stół jest pusty:</p>
+        <div class="d3d-zdjecie">
+            <img data-bind="attr: {src: adresZdjecia}" alt="zdjęcie z kamery">
+        </div>
+        <button class="btn btn-small" data-bind="click: noweZdjecie"><i class="fas fa-camera"></i> Nowe zdjęcie</button>
+        <button class="btn btn-small btn-success" data-bind="click: uzbroj"><i class="fas fa-check"></i> Stół pusty — uzbrój</button>
+        <button class="btn btn-small" data-bind="click: anulujWybor">Anuluj</button>
+    </div>
+
+    <h4>Zadania uzbrojone</h4>
+    <p data-bind="visible: zadania().length === 0"><em>Brak zadań.</em></p>
+    <table class="table table-condensed" data-bind="visible: zadania().length > 0">
+        <thead>
+            <tr><th>Plik</th><th>Planowany start</th><th>Stan</th><th>Potwierdzenie stołu</th><th></th></tr>
+        </thead>
+        <tbody data-bind="foreach: zadania">
+            <tr data-bind="css: {'warning': stan === 'wstrzymane'}">
+                <td data-bind="text: plik"></td>
+                <td data-bind="text: $parent.formatData(start_tekst)"></td>
+                <td>
+                    <span data-bind="text: stan"></span>
+                    <div class="muted" data-bind="visible: przyczyna, text: przyczyna"></div>
+                </td>
+                <td>
+                    <span data-bind="text: $parent.formatData(potwierdzenie_tekst)"></span>
+                    <span class="label" data-bind="css: {'label-success': potwierdzenie_wazne, 'label-important': !potwierdzenie_wazne}, text: potwierdzenie_wazne ? 'ważne' : 'nieważne'"></span>
+                </td>
+                <td>
+                    <button class="btn btn-mini" data-bind="visible: stan === 'wstrzymane', click: $parent.ponowniePotwierdz">Potwierdź pusty stół</button>
+                    <button class="btn btn-mini btn-danger" data-bind="click: $parent.anulujZadanie, enable: stan !== 'w_toku'">Anuluj</button>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</div>

@@ -1,0 +1,8 @@
+<a href="javascript:void(0)" class="d3d-navbar" data-bind="click: przelaczZasilanie, attr: {title: tytulZasilania}">
+    <i class="fas fa-power-off" data-bind="css: {'d3d-wl': zasilanie() === true, 'd3d-wyl': zasilanie() === false, 'd3d-blad': blad_gpio()}"></i>
+    <i class="fas fa-circle-notch fa-spin" data-bind="visible: start_w_toku()"></i>
+    <span class="d3d-filament" data-bind="attr: {title: tytulFilamentu}, css: klasaFilamentu">
+        <i class="fas fa-dot-circle"></i>
+    </span>
+    <span class="label label-warning" data-bind="visible: meshPrzypomnienie(), attr: {title: 'Wydruki od ostatniego mesha: ' + meshLicznik()}">mesh</span>
+</a>

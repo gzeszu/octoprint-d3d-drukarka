@@ -1,0 +1,42 @@
+<form class="form-horizontal" onsubmit="return false;">
+    <h4>Powiadomienia do Home Assistant</h4>
+    <div class="control-group">
+        <div class="controls">
+            <label class="checkbox">
+                <input type="checkbox" data-bind="checked: settings.settings.plugins.d3d_drukarka.ha_powiadomienia"> Wysyłaj zdarzenia na webhook HA
+            </label>
+        </div>
+    </div>
+    <div class="control-group">
+        <label class="control-label">Adres webhooka HA</label>
+        <div class="controls">
+            <input type="password" class="input-xxlarge" autocomplete="off" data-bind="value: settings.settings.plugins.d3d_drukarka.ha_webhook" placeholder="http://homeassistant.local:8123/api/webhook/...">
+            <span class="help-block">Zawiera tajny identyfikator — nie wklejaj go do notatek ani wiadomości.</span>
+        </div>
+    </div>
+
+    <h4>Licznik mesha</h4>
+    <div class="control-group">
+        <label class="control-label">Wydruki od ostatniego mesha</label>
+        <div class="controls">
+            <strong data-bind="text: meshLicznik"></strong> / <span data-bind="text: meshProg"></span>
+            <button class="btn btn-small" data-bind="click: zerujMesh">Wyzeruj</button>
+            <span class="help-block">Zeruje się też samo po wysłaniu <code>G29 P1</code>.</span>
+        </div>
+    </div>
+
+    <h4>Czujnik filamentu (BCM 22)</h4>
+    <div class="control-group">
+        <label class="control-label">Stan</label>
+        <div class="controls">
+            <strong data-bind="text: filament"></strong>
+            <button class="btn btn-small" data-bind="click: testCzujnika">Test czujnika</button>
+            <span class="help-block" data-bind="text: wynikTestu"></span>
+        </div>
+    </div>
+
+    <h4>GPIO</h4>
+    <p>Tryb: <strong data-bind="text: gpio() || 'niedostępne'"></strong>
+        <span class="text-error" data-bind="visible: blad_gpio, text: blad_gpio"></span></p>
+    <p class="muted">Piny, czasy, temperatura wyłączenia, filtr czujnika, akcja końca filamentu i próg mesha są stałymi na początku pliku wtyczki.</p>
+</form>
