@@ -1,0 +1,16 @@
+[Unit]
+Description=D3D: synchronizacja G-code z Google Drive (gcode-cc) do kolejki OctoPrint
+Wants=network-online.target
+After=network-online.target octoprint.service
+
+[Service]
+Type=oneshot
+User=pi
+Group=pi
+ExecStart=/usr/bin/python3 -I /home/pi/d3d-sync/d3d-sync-gcode.py
+TimeoutStartSec=15min
+Nice=10
+# tylko odczyt systemu poza katalogiem domowym uzytkownika
+ProtectSystem=full
+PrivateTmp=true
+NoNewPrivileges=true

@@ -1,0 +1,11 @@
+[Unit]
+Description=D3D: synchronizacja G-code co 5 minut
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

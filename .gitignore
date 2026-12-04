@@ -1,0 +1,15 @@
+# CLAUDE.md v8, sekcja „Repozytoria GitHub” — .gitignore (minimum)
+octoprint-test/
+venv/
+.venv/
+*.log
+__pycache__/
+*.pyc
+dist/
+build/
+*.egg-info/
+*.zip
+# wzorce Orki mogą zawierać dane logowania OctoPrint
+*.3mf
+*.gcode
+.env

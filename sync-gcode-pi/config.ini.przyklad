@@ -1,0 +1,13 @@
+# Konfiguracja synchronizacji G-code (kopiuj do ~/.config/d3d-sync/config.ini)
+# Tu NIE wpisujesz zadnych tokenow ani kluczy.
+
+[sync]
+# nazwa remote'u rclone wskazujacego na folder gcode-cc (z dwukropkiem)
+remote = gdrive-gcode:
+# OctoPrint na tym samym Pi
+octoprint_url = http://127.0.0.1:5000
+# plik z kluczem API OctoPrint (uprawnienia 600) - sam klucz tylko w tym pliku
+plik_klucza_api = ~/.config/d3d-sync/octoprint-api-key
+# folder w plikach OctoPrint, do ktorego trafiaja nowe pliki
+folder_octoprint = kolejka
+rozszerzenia = .gcode,.gco,.g

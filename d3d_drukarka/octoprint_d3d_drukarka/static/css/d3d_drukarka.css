@@ -1,0 +1,12 @@
+.d3d-navbar .d3d-wl { color: #3fb63f; }
+.d3d-navbar .d3d-wyl { color: #999; }
+.d3d-navbar .d3d-blad { color: #d9534f; }
+.d3d-navbar .d3d-filament { margin-left: 4px; }
+.d3d-filament.d3d-jest { color: #3fb63f; }
+.d3d-filament.d3d-brak { color: #f0ad4e; }
+.d3d-filament.d3d-blad, .d3d-filament.d3d-nieznany { color: #d9534f; }
+.d3d-kolejka .d3d-pasek span { margin-left: 12px; }
+.d3d-kolejka td { word-break: break-word; overflow-wrap: anywhere; }
+.d3d-kolejka .d3d-miniatura img { max-width: 64px; max-height: 64px; }
+.d3d-kolejka .d3d-akcje .btn { margin-bottom: 2px; }
+.d3d-kolejka .d3d-zdjecie img { max-width: 100%; max-height: 360px; margin: 6px 0; border: 1px solid #ccc; }

@@ -1,0 +1,32 @@
+# Konfiguracja gitleaks (wersja 8.16) dla repo octoprint-d3d-drukarka.
+# Domyślne reguły gitleaks + własne: adres webhooka Home Assistant, adres/host Home Assistant,
+# klucz API OctoPrint. Skan zawsze z --redact (README.md).
+
+title = "octoprint-d3d-drukarka"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "ha-webhook"
+description = "Adres webhooka Home Assistant (tajny identyfikator po /api/webhook/)"
+regex = '''/api/webhook/([A-Za-z0-9_\-]{6,})'''
+secretGroup = 1
+keywords = ["webhook"]
+
+[[rules]]
+id = "ha-host"
+description = "Adres lub host Home Assistant (port 8123, nazwy homeassistant/hass, Nabu Casa, prywatny adres IPv4 sieci domowej)"
+regex = '''(?i)(https?://[A-Za-z0-9.\-]+:8123|[A-Za-z0-9\-]+\.ui\.nabu\.casa|https?://(homeassistant|home-assistant|hass)(\.local)?[:/])|\b(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b'''
+keywords = ["8123", "nabu.casa", "homeassistant", "home-assistant", "hass", "192.168.", "10.", "172."]
+# wyjątek: przykładowy adres w atrybucie placeholder pola formularza (nie dane użytkownika)
+[rules.allowlist]
+regexTarget = "line"
+regexes = ['''placeholder="''']
+
+[[rules]]
+id = "octoprint-api-key"
+description = "Klucz API OctoPrint w polu apikey / api_key / X-Api-Key"
+regex = '''(?i)["']?(?:apikey|api_key|x-api-key)["']?\s*[:=]\s*["']?([A-Za-z0-9_\-]{20,})'''
+secretGroup = 1
+keywords = ["apikey", "api_key", "x-api-key"]
