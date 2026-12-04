@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Test interfejsu wtyczki: pasek, zakladka Kolejka, ustawienia, bledy konsoli JS (Playwright + Chromium).
 
-venv/bin/python -I testy/test_ui.py
+D3D_ZLECENIE=<ID> ~/AI/test/srodowisko/octoprint-2.0.2/venv/bin/python -I testy/test_ui.py   (z katalogu repo)
 """
 
 import json
@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_integracja as ti  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
-KATALOG = os.path.join(ti.ZLECENIE, "testy", "ui")
+KATALOG = ti.srodowisko.UI
 
 
 def test_ui():
@@ -197,7 +197,7 @@ def main():
         and wynik["czas_po_zapisie_z_ui"] == 7
         and not wynik["bledy_konsoli"]
     )
-    with open(os.path.join(ti.ZLECENIE, "testy", "wyniki_ui.json"), "w") as f:
+    with open(ti.srodowisko.plik_wyniku("wyniki_ui.json"), "w") as f:
         json.dump(dict(wynik, ok=bool(ok)), f, ensure_ascii=False, indent=1)
     print("UI:", "OK" if ok else "BLAD")
     return 0 if ok else 1

@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 """Instalacja d3d_drukarka-<wersja>.zip przez Plugin Manager (jak "Install from file" na Pi).
 
-Uruchomienie (z folderu zlecenia): venv/bin/python -I testy/instaluj_zip.py 1.2.1
+Uruchomienie (z katalogu repo, po python3 -I pakuj.py; ścieżki - testy/srodowisko.py):
+    D3D_ZLECENIE=<ID> ~/AI/test/srodowisko/octoprint-2.0.2/venv/bin/python -I testy/instaluj_zip.py 1.2.2 [plik.zip]
+Domyślnie dist/d3d_drukarka-<wersja>.zip z repo.
 Upload .zip -> czekanie na koniec instalacji -> restart OctoPrint -> sprawdzenie wersji wczytanej wtyczki.
 """
 
@@ -15,6 +17,8 @@ import test_integracja as ti  # noqa: E402
 
 def wersja_wtyczki(k):
     r = k.get("/plugin/pluginmanager/plugins/d3d_drukarka")
+    if r.status_code == 404:
+        return None, None, None  # wtyczka jeszcze nie zainstalowana (nowe srodowisko)
     r.raise_for_status()
     p = r.json().get("plugin") or r.json()
     return p.get("version"), p.get("enabled"), p.get("pending_install") or p.get("pending_enable")
@@ -22,8 +26,8 @@ def wersja_wtyczki(k):
 
 def main():
     wersja = sys.argv[1]
-    # opcjonalnie sciezka do .zip (np. wejscie/d3d_drukarka-1.2.0.zip do sprawdzenia stanu 1.2.0)
-    plik = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ti.ZLECENIE, "wynik", "d3d_drukarka-%s.zip" % wersja)
+    # opcjonalnie sciezka do .zip (np. paczka z gcode-cc do sprawdzenia starszej wersji)
+    plik = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ti.srodowisko.DIST, "d3d_drukarka-%s.zip" % wersja)
     ti.Serwer.start()
     try:
         k = ti.Klient()

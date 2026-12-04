@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """1.2.2: zakladka Kolejka w trakcie druku - przyciski potwierdzenia/uzbrojenia nieaktywne z podpowiedzia.
 
-venv/bin/python -I testy/test_ui_blokada.py
+D3D_ZLECENIE=<ID> ~/AI/test/srodowisko/octoprint-2.0.2/venv/bin/python -I testy/test_ui_blokada.py   (z katalogu repo)
 """
 
 import json
@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_integracja as ti  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
-KATALOG = os.path.join(ti.ZLECENIE, "testy", "ui")
+KATALOG = ti.srodowisko.UI
 TAB = "#tab_plugin_d3d_drukarka"
 
 
@@ -112,7 +112,7 @@ def main():
         and not bledy
     )
     print(json.dumps(wynik, ensure_ascii=False, indent=1))
-    with open(os.path.join(ti.ZLECENIE, "testy", "wyniki_ui_blokada.json"), "w") as f:
+    with open(ti.srodowisko.plik_wyniku("wyniki_ui_blokada.json"), "w") as f:
         json.dump(dict(wynik, ok=bool(ok)), f, ensure_ascii=False, indent=1)
     print("UI blokada:", "OK" if ok else "BLAD")
     return 0 if ok else 1

@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 """Testy integracyjne wtyczki D3D Drukarka: OctoPrint 2.0.2 + Virtual Printer + GPIO w symulacji.
 
-Uruchomienie (z folderu zlecenia):
-    venv/bin/python -I testy/test_integracja.py [nazwa_testu ...]
+Uruchomienie (z katalogu repo; ścieżki środowiska i wyników - testy/srodowisko.py):
+    D3D_ZLECENIE=<ID> ~/AI/test/srodowisko/octoprint-2.0.2/venv/bin/python -I testy/test_integracja.py [nazwa_testu ...]
 
-Skrypt sam uruchamia i zatrzymuje OctoPrint (basedir octoprint-test, 127.0.0.1:5000),
+Skrypt sam uruchamia i zatrzymuje OctoPrint (basedir: kopia robocza wzorca w katalogu wyników, 127.0.0.1:5000),
 z D3D_DRUKARKA_SYMULACJA=1 i D3D_DRUKARKA_SKROC=1 (15 s -> 2 s, 30 min -> 8 s, 60 s -> 20 s).
 """
 
@@ -22,12 +22,14 @@ from datetime import datetime, timedelta
 
 import requests
 
-ZLECENIE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BASEDIR = os.path.join(ZLECENIE, "octoprint-test")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import srodowisko  # noqa: E402  (ścieżki: D3D_VENV, D3D_WZORZEC, D3D_ZLECENIE / D3D_WYNIKI)
+
+BASEDIR = srodowisko.BASEDIR
 DANE = os.path.join(BASEDIR, "data", "d3d_drukarka")
 SYM = os.path.join(DANE, "symulacja")
 URL = "http://127.0.0.1:5000"
-OCTOPRINT = os.path.join(ZLECENIE, "venv", "bin", "octoprint")
+OCTOPRINT = srodowisko.OCTOPRINT
 UPLOADS = os.path.join(BASEDIR, "uploads")
 
 WYNIKI = []
@@ -1330,7 +1332,7 @@ def main():
     finally:
         Serwer.stop()
         serwer_ha.shutdown()
-    with open(os.path.join(ZLECENIE, "testy", "wyniki_integracja.json"), "w") as f:
+    with open(srodowisko.plik_wyniku("wyniki_integracja.json"), "w") as f:
         json.dump([{"test": n, "wynik": w, "opis": o, "czas_s": round(c, 1)} for n, w, o, c in WYNIKI], f, ensure_ascii=False, indent=1)
     bledy = [w for w in WYNIKI if w[1] != "OK"]
     print("\nPODSUMOWANIE: %d OK, %d BLAD" % (len(WYNIKI) - len(bledy), len(bledy)))

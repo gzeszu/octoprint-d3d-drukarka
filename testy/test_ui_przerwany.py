@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """1.2.1: wyglad okienka "Druk przerwany – sprawdź stół" i zadania wstrzymanego w zakladce Kolejka.
 
-venv/bin/python -I testy/test_ui_przerwany.py
+D3D_ZLECENIE=<ID> ~/AI/test/srodowisko/octoprint-2.0.2/venv/bin/python -I testy/test_ui_przerwany.py   (z katalogu repo)
 Druk przerwany udawany zapisem znacznika druk_w_toku w dane.json przy zatrzymanym OctoPrint
 (to samo, co zostawia zanik pradu); prawdziwe przerwanie sprawdzaja t24/t25 w test_integracja.py.
 """
@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_integracja as ti  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
-KATALOG = os.path.join(ti.ZLECENIE, "testy", "ui")
+KATALOG = ti.srodowisko.UI
 
 
 def main():
@@ -89,7 +89,7 @@ def main():
         and not bledy
     )
     print(json.dumps(wynik, ensure_ascii=False, indent=1))
-    with open(os.path.join(ti.ZLECENIE, "testy", "wyniki_ui_przerwany.json"), "w") as f:
+    with open(ti.srodowisko.plik_wyniku("wyniki_ui_przerwany.json"), "w") as f:
         json.dump(dict(wynik, ok=bool(ok)), f, ensure_ascii=False, indent=1)
     print("UI przerwany:", "OK" if ok else "BLAD")
     return 0 if ok else 1

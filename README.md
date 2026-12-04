@@ -20,6 +20,20 @@ python3 -I pakuj.py
 ```
 Tworzy `dist/d3d_drukarka-<wersja>.zip` (wersja z `d3d_drukarka/setup.py`) i `dist/sync-gcode-pi.zip` oraz wypisuje ich sumy sha256. Paczka jest powtarzalna: ta sama treść daje ten sam plik i tę samą sumę. Paczkę po tagu wersji zapisuje się do `gcode-cc`.
 
+## Testy
+
+Środowisko (CLAUDE.md v9): `~/AI/test/srodowisko/octoprint-2.0.2/venv` (OctoPrint 2.0.2) i wzorzec testowego OctoPrinta `…/octoprint-test-wzor` — inne miejsca przez `D3D_VENV`, `D3D_WZORZEC` (opis w `testy/srodowisko.py`). Wyniki, logi, zrzuty i kopia robocza wzorca idą do folderu zlecenia (`D3D_ZLECENIE=<ID>` → `~/AI/test/zlecenia/<ID>/`, albo `D3D_WYNIKI=<katalog>`), nigdy do repo. Z katalogu repo:
+```
+python3 -I pakuj.py
+export D3D_ZLECENIE=<ID>; PY=~/AI/test/srodowisko/octoprint-2.0.2/venv/bin/python
+$PY -I testy/instaluj_zip.py <wersja>        # paczka z dist/ przez Plugin Manager
+$PY -I testy/test_integracja.py              # albo wybrane: ... t24 t25
+$PY -I testy/test_blokada_stany.py
+$PY -I testy/test_ui.py; $PY -I testy/test_ui_przerwany.py; $PY -I testy/test_ui_blokada.py
+$PY -I testy/test_sync.py
+~/AI/test/srodowisko/octoprint-2.0.2/venv/bin/vermin --target=3.11- --no-tips --eval-annotations d3d_drukarka/octoprint_d3d_drukarka/
+```
+
 ## Publikacja instrukcji wdrożenia
 
 W repo instrukcja nie zawiera adresów sieci domowej. Adres IP Pi jest w pliku `lokalne.ini` (tylko na claude-server, w `.gitignore`):

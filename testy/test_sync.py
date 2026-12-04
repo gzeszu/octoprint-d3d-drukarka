@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Test skryptu d3d-sync-gcode.py z atrapa rclone i testowym OctoPrint (z wtyczka D3D Drukarka).
 
-venv/bin/python -I testy/test_sync.py
+D3D_ZLECENIE=<ID> ~/AI/test/srodowisko/octoprint-2.0.2/venv/bin/python -I testy/test_sync.py   (z katalogu repo)
 """
 
 import json
@@ -15,8 +15,8 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_integracja as ti  # noqa: E402
 
-SKRYPT = os.path.join(ti.ZLECENIE, "wynik", "sync-gcode-pi", "d3d-sync-gcode.py")
-ATRAPA = os.path.join(ti.ZLECENIE, "testy", "atrapa-rclone")
+SKRYPT = os.path.join(ti.srodowisko.SYNC, "d3d-sync-gcode.py")
+ATRAPA = ti.srodowisko.ATRAPA_RCLONE
 
 
 def uruchom(home, dysk, *arg):
@@ -42,7 +42,7 @@ def main():
         klucz = k.post("/api/plugin/appkeys", json={"command": "generate", "app": "d3d-sync-test"}).json()["api_key"]
         konf = os.path.join(home, ".config", "d3d-sync")
         os.makedirs(konf)
-        shutil.copy(os.path.join(ti.ZLECENIE, "wynik", "sync-gcode-pi", "config.ini.przyklad"), os.path.join(konf, "config.ini"))
+        shutil.copy(os.path.join(ti.srodowisko.SYNC, "config.ini.przyklad"), os.path.join(konf, "config.ini"))
         plik_klucza = os.path.join(konf, "octoprint-api-key")
         with open(plik_klucza, "w") as f:
             f.write(klucz + "\n")
@@ -103,7 +103,7 @@ def main():
         serwer_ha.shutdown()
         shutil.rmtree(home, ignore_errors=True)
         shutil.rmtree(dysk, ignore_errors=True)
-    with open(os.path.join(ti.ZLECENIE, "testy", "wyniki_sync.json"), "w") as f:
+    with open(ti.srodowisko.plik_wyniku("wyniki_sync.json"), "w") as f:
         json.dump(wyniki, f, ensure_ascii=False, indent=1)
     bledy = [w for w in wyniki if w["wynik"] != "OK"]
     print("\nSYNC: %d OK, %d BLAD" % (len(wyniki) - len(bledy), len(bledy)))

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """1.2.2: blokada potwierdz/uzbroj dla KAZDEGO stanu OctoPrint 2.0.2 (test jednostkowy, bez serwera).
 
-venv/bin/python -I testy/test_blokada_stany.py
+D3D_ZLECENIE=<ID> ~/AI/test/srodowisko/octoprint-2.0.2/venv/bin/python -I testy/test_blokada_stany.py   (z katalogu repo)
 Wtyczka z zainstalowanego pakietu (to samo co w .zip), drukarka i menedzer plikow - atrapy.
 Stany przejsciowe (Starting, Pausing, Resuming, Cancelling, Finishing) trwaja w Virtual Printer ulamek
 sekundy - tu sprawdzane bezposrednio. Stany na zywo: t27 w test_integracja.py.
@@ -17,6 +17,9 @@ import octoprint.filemanager  # noqa: F401  najpierw - inaczej cykl importow pri
 import octoprint_d3d_drukarka as w
 from octoprint_d3d_drukarka import logika
 from octoprint.printer.connection import ConnectedPrinterState
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import srodowisko  # noqa: E402  (katalog wyników: D3D_ZLECENIE / D3D_WYNIKI)
 
 BLOKUJACE = {"STARTING", "PRINTING", "PAUSING", "PAUSED", "RESUMING", "CANCELLING", "FINISHING"}
 
@@ -116,7 +119,7 @@ def main():
             print(("OK    " if ok else "BLAD  ") + opis)
             if not ok:
                 bledy.append(opis)
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "wyniki_blokada_stany.json"), "w") as f:
+    with open(srodowisko.plik_wyniku("wyniki_blokada_stany.json"), "w") as f:
         json.dump(wyniki, f, ensure_ascii=False, indent=1)
     print("\nPODSUMOWANIE: %d OK, %d BLAD" % (len(wyniki) - len(bledy), len(bledy)))
     return 1 if bledy else 0
