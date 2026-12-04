@@ -4,6 +4,7 @@
 Zastepuje PSU Control + PSU Control - RPi.GPIO, Filament Sensor Simplified i Print Scheduler.
 Specyfikacja: wtyczka-psu-czujnik-v2.md (projekt Druk 3d), zlecenie D3D-20261202-1020.
 1.2.1 (zlecenie D3D-20261203-2231): druk przerwany bez zdarzenia konca -> zadania wstrzymane.
+1.2.2 (zlecenie D3D-20261204-1113): potwierdzenie stolu i uzbrajanie zablokowane w trakcie druku (HTTP 409).
 
 Wzory (pomysly, nie kopiowany kod): kantlivelong/OctoPrint-PSUControl (AGPLv3),
 jescholl/OctoPrint-PSUControl (AGPLv3; wlacz -> polacz -> czekaj -> start po uploadzie),
@@ -85,6 +86,11 @@ STANY_ZAJETA = {
 }
 STANY_PAUZA = {"PAUSING", "PAUSED", "RESUMING"}
 
+# 1.2.2: w tych stanach (= STANY_ZAJETA, nazwy stanow OctoPrint 2.0.2 ConnectedPrinterState) stol nie jest
+# pusty - potwierdzenie stolu i uzbrajanie odrzucane (HTTP 409). Lista D3D + FINISHING (koncowka druku).
+STANY_BLOKADY_STOLU = STANY_ZAJETA
+BLOKADA_STOLU = "trwa druk – stół nie jest pusty"
+
 ZDARZENIA_WEBHOOK = (
     "filament_brak_start",
     "filament_brak_druk",
@@ -138,6 +144,10 @@ def nazwa_bez_kolizji(file_manager, folder, nazwa):
         cel = "%s/%s_%s-%d%s" % (folder, baza, znacznik, n, rozszerzenie)
         n += 1
     return cel
+
+
+class StolZajety(Exception):
+    """1.2.2: potwierdzenie stolu / uzbrojenie w trakcie druku -> HTTP 409."""
 
 
 class StartNieudany(Exception):
@@ -378,6 +388,26 @@ class D3dDrukarkaPlugin(
     def _zajeta(self):
         return self._stan_drukarki() in STANY_ZAJETA
 
+    def _blokada_stolu(self):
+        """1.2.2: None albo tekst "trwa druk – stół nie jest pusty (...)" - wtedy potwierdz/uzbroj odrzucane.
+
+        Warunki: stan drukarki z STANY_BLOKADY_STOLU, trwa sciezka startu wtyczki (wlaczanie zasilania,
+        laczenie, start), w danych jest znacznik "druk w toku" (od PRINT_STARTED do konca druku).
+        """
+        stan = self._stan_drukarki()
+        if stan in STANY_BLOKADY_STOLU:
+            try:
+                opis = self._printer.get_state_string()
+            except Exception:
+                opis = stan
+            return "%s (drukarka: %s)" % (BLOKADA_STOLU, opis)
+        start = self._start_w_toku
+        if start is not None:
+            return "%s (trwa uruchamianie druku: %s)" % (BLOKADA_STOLU, start.get("plik"))
+        if self._dane is not None and self._dane.druk_w_toku:
+            return "%s (niezakończony druk: %s)" % (BLOKADA_STOLU, self._dane.druk_w_toku.get("plik"))
+        return None
+
     def _stan(self):
         dane = self._dane
         zadania = []
@@ -406,6 +436,7 @@ class D3dDrukarkaPlugin(
             "zakresy_czasow": {k: {"min": v[1], "max": v[2], "domyslnie": v[0]} for k, v in CZASY.items()},
             "powiadomienia": [dict(p, czas_tekst=czas_tekst(p["czas"])) for p in dane.powiadomienia] if dane else [],
             "klucze_slicera": list(KLUCZE_SLICERA),
+            "blokada_stolu": self._blokada_stolu(),  # 1.2.2: None albo powod odmowy potwierdz/uzbroj
         }
 
     # ------------------------------------------------------------------ zasilanie
@@ -514,6 +545,7 @@ class D3dDrukarkaPlugin(
         finally:
             self._start_w_toku = None
             self._start_lock.release()
+            self._wyslij_stan()  # 1.2.2: koniec sciezki startu zmienia blokade stolu
         if nieudany is not None:
             przyczyna, zdarzenie = nieudany
             if slicer:
@@ -1085,10 +1117,12 @@ class D3dDrukarkaPlugin(
         if self._dane is None or self._zamykanie:
             return
         with self._dane.lock:
-            if self._dane.druk_w_toku is not None:
-                self._dane.druk_w_toku = None
-                self._dane.zapisz()
+            if self._dane.druk_w_toku is None:
+                return
+            self._dane.druk_w_toku = None
+            self._dane.zapisz()
         self._logger.info("Znacznik druku w toku skasowany (%s)", event)
+        self._wyslij_stan()  # 1.2.2: interfejs odblokowuje potwierdzenie stolu
 
     def _po_starcie_druku(self, payload):
         if self._dane is not None:
@@ -1217,7 +1251,14 @@ class D3dDrukarkaPlugin(
             raise ValueError("plik %s nie istnieje" % plik)
         return plik
 
+    def _sprawdz_stol_wolny(self):
+        blokada = self._blokada_stolu()
+        if blokada:
+            self._logger.info("Potwierdzenie stolu odrzucone: %s", blokada)
+            raise StolZajety(blokada)
+
     def uzbroj(self, plik, tryb, czas, potwierdzony):
+        self._sprawdz_stol_wolny()  # 1.2.2
         if potwierdzony is not True:
             raise ValueError("wymagane stol_pusty_potwierdzony: true")
         plik = self._plik_kolejki(plik)
@@ -1244,6 +1285,7 @@ class D3dDrukarkaPlugin(
         return z
 
     def potwierdz(self, zid, czas, potwierdzony):
+        self._sprawdz_stol_wolny()  # 1.2.2
         if potwierdzony is not True:
             raise ValueError("wymagane stol_pusty_potwierdzony: true")
         z = self._dane.zadanie(zid)
@@ -1396,6 +1438,8 @@ class D3dDrukarkaPlugin(
                     gpio=self._gpio.nazwa if self._gpio else None,
                     blad=blad,
                 )
+        except StolZajety as e:
+            return flask.make_response(flask.jsonify(error=str(e)), 409)
         except ValueError as e:
             return flask.make_response(flask.jsonify(error=str(e)), 400)
         except BladGpio as e:

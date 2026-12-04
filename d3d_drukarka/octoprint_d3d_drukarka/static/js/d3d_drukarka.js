@@ -23,6 +23,7 @@ $(function () {
         self.wynikTestu = ko.observable("");
         self.powiadomienia = ko.observableArray([]);
         self.zakresyCzasow = ko.observable({});
+        self.blokadaStolu = ko.observable(null);  // 1.2.2: powod blokady potwierdzenia stolu albo null
         var otwarteOkienka = {};  // id powiadomienia -> otwarte okienko PNotify
 
         self.wybrany = ko.observable(null);
@@ -47,6 +48,21 @@ $(function () {
         });
         self.mozeStartowac = ko.pureComputed(function () {
             return !self.start_w_toku();
+        });
+        // 1.2.2: potwierdzenie stolu i uzbrajanie tylko, gdy nic nie drukuje (serwer i tak odpowie 409)
+        self.mozePotwierdzac = ko.pureComputed(function () {
+            return !self.blokadaStolu();
+        });
+        self.przyczynaBlokady = ko.pureComputed(function () {
+            // "trwa druk – stół nie jest pusty (drukarka: Printing)" -> "drukarka: Printing" (pasek w zakladce)
+            var t = self.blokadaStolu() || "";
+            var m = t.match(/\((.*)\)$/);
+            return m ? m[1] : t;
+        });
+        self.podpowiedzPotwierdzenia = ko.pureComputed(function () {
+            return self.blokadaStolu()
+                ? "Niedostępne: " + self.blokadaStolu() + ". Potwierdzisz stół po zakończeniu druku."
+                : "";
         });
         self.przewidywanyStart = ko.pureComputed(function () {
             var plik = self.wybrany();
@@ -73,6 +89,7 @@ $(function () {
             self.zadania(s.zadania || []);
             if (s.kolejka !== undefined) self.kolejka(s.kolejka);
             if (s.zakresy_czasow) self.zakresyCzasow(s.zakresy_czasow);
+            self.blokadaStolu(s.blokada_stolu || null);
             self.powiadomienia(s.powiadomienia || []);
             self.pokazPowiadomienia();
         };

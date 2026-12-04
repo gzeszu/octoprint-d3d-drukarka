@@ -7,6 +7,12 @@
         <span data-bind="visible: start_w_toku()">Start w toku: <strong data-bind="text: opisStartu"></strong></span>
     </div>
 
+    <div class="alert d3d-blokada-stolu" data-bind="visible: blokadaStolu">
+        <i class="fas fa-lock"></i>
+        Trwa druk — potwierdzenie pustego stołu i uzbrajanie zadań są zablokowane do końca druku
+        (<span data-bind="text: przyczynaBlokady"></span>).
+    </div>
+
     <h4>Pliki w kolejce (folder <code>kolejka</code>)</h4>
     <p data-bind="visible: kolejka().length === 0"><em>Kolejka jest pusta.</em></p>
     <table class="table table-condensed table-hover d3d-tabela-kolejki" data-bind="visible: kolejka().length > 0">
@@ -24,8 +30,8 @@
                 <td data-bind="text: $parent.formatData(dodano)"></td>
                 <td class="d3d-akcje">
                     <button class="btn btn-mini btn-primary" data-bind="click: $parent.startTeraz, enable: $parent.mozeStartowac">Start teraz</button>
-                    <button class="btn btn-mini" data-bind="click: $parent.wybierzStartO">Start o godzinie</button>
-                    <button class="btn btn-mini" data-bind="click: $parent.wybierzKoniecO, enable: czas_s">Koniec o godzinie</button>
+                    <button class="btn btn-mini" data-bind="click: $parent.wybierzStartO, enable: $parent.mozePotwierdzac, attr: {title: $parent.podpowiedzPotwierdzenia}">Start o godzinie</button>
+                    <button class="btn btn-mini" data-bind="click: $parent.wybierzKoniecO, enable: czas_s && $parent.mozePotwierdzac(), attr: {title: $parent.podpowiedzPotwierdzenia}">Koniec o godzinie</button>
                     <button class="btn btn-mini btn-danger" data-bind="click: $parent.usunZKolejki">Usuń z kolejki</button>
                 </td>
             </tr>
@@ -46,8 +52,9 @@
             <img data-bind="attr: {src: adresZdjecia}" alt="zdjęcie z kamery">
         </div>
         <button class="btn btn-small" data-bind="click: noweZdjecie"><i class="fas fa-camera"></i> Nowe zdjęcie</button>
-        <button class="btn btn-small btn-success" data-bind="click: uzbroj"><i class="fas fa-check"></i> Stół pusty — uzbrój</button>
+        <button class="btn btn-small btn-success" data-bind="click: uzbroj, enable: mozePotwierdzac, attr: {title: podpowiedzPotwierdzenia}"><i class="fas fa-check"></i> Stół pusty — uzbrój</button>
         <button class="btn btn-small" data-bind="click: anulujWybor">Anuluj</button>
+        <p class="text-error d3d-podpowiedz-blokady" data-bind="visible: blokadaStolu, text: podpowiedzPotwierdzenia"></p>
     </div>
 
     <h4>Zadania uzbrojone</h4>
@@ -69,7 +76,7 @@
                     <span class="label" data-bind="css: {'label-success': potwierdzenie_wazne, 'label-important': !potwierdzenie_wazne}, text: potwierdzenie_wazne ? 'ważne' : 'nieważne'"></span>
                 </td>
                 <td>
-                    <button class="btn btn-mini" data-bind="visible: stan === 'wstrzymane', click: $parent.ponowniePotwierdz">Potwierdź pusty stół</button>
+                    <button class="btn btn-mini" data-bind="visible: stan === 'wstrzymane', click: $parent.ponowniePotwierdz, enable: $parent.mozePotwierdzac, attr: {title: $parent.podpowiedzPotwierdzenia}">Potwierdź pusty stół</button>
                     <button class="btn btn-mini btn-danger" data-bind="click: $parent.anulujZadanie, enable: stan !== 'w_toku'">Anuluj</button>
                 </td>
             </tr>

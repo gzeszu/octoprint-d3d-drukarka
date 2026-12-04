@@ -485,9 +485,13 @@ def t13_dwa_zadania(k):
     drukarka_wylaczona(k)
     k.upload("pierwsze.gcode", gcode_dlugi(10), sciezka="kolejka")
     k.upload("drugie.gcode", gcode_krotki(), sciezka="kolejka")
-    k.cmd("uzbroj", plik="pierwsze.gcode", tryb="teraz", stol_pusty_potwierdzony=True)
+    # 1.2.2: najpierw drugie (start_o), potem pierwsze (teraz) - odwrotna kolejnosc trafialaby w sciezke
+    # startu pierwszego (zegar co 1 s) i dostawala 409 "trwa druk - stol nie jest pusty"
     r = k.cmd("uzbroj", plik="drugie.gcode", tryb="start_o", czas=czas_iso(30), stol_pusty_potwierdzony=True)
+    sprawdz(r.status_code == 200, "drugie uzbrojone: %s" % r.text)
     zid = r.json()["zadanie"]["id"]
+    r = k.cmd("uzbroj", plik="pierwsze.gcode", tryb="teraz", stol_pusty_potwierdzony=True)
+    sprawdz(r.status_code == 200, "pierwsze uzbrojone: %s" % r.text)
     czekaj(lambda: k.stan_drukarki() == "PRINTING", 40, "pierwsze drukuje")
     czekaj(lambda: [z for z in k.stan()["zadania"] if z["id"] == zid][0]["stan"] == "wstrzymane", 60, "drugie wstrzymane")
     czekaj(lambda: os.path.exists(os.path.join(UPLOADS, "wydrukowane", "pierwsze.gcode")), 60, "pierwsze wydrukowane")
@@ -980,10 +984,10 @@ def dane_wtyczki():
 
 
 def druk_ze_slicera_z_zadaniami(k, nazwa, znacznik=True):
-    """Zadanie A uzbrojone przed drukiem, druk prosto ze slicera (Orca), zadanie B uzbrojone W TRAKCIE druku.
+    """Zadania A i C uzbrojone przed drukiem, druk prosto ze slicera (Orca); proba uzbrojenia B W TRAKCIE druku.
 
-    Oba zadania na przyszla godzine. B ma potwierdzenie pozniejsze niz start druku - w 1.2.0
-    regula pustego stolu go nie uniewaznia (luka opisana w odpowiedzi na pkt 1).
+    Wszystkie na przyszla godzine. 1.2.1: B bylo przyjmowane (luka z odpowiedzi 2231).
+    1.2.2: uzbrojenie B w trakcie druku -> 409; zwracane id A i C (C zamiast B - dwa zadania do wstrzymania).
     """
     drukarka_wylaczona(k)
     for z in k.stan()["powiadomienia"]:
@@ -992,6 +996,8 @@ def druk_ze_slicera_z_zadaniami(k, nazwa, znacznik=True):
     k.upload(nazwa + "_B.gcode", gcode_krotki(), sciezka="kolejka")
     ra = k.cmd("uzbroj", plik=nazwa + "_A.gcode", tryb="start_o", czas=czas_iso(600), stol_pusty_potwierdzony=True)
     sprawdz(ra.status_code == 200, "uzbroj A: %s" % ra.text)
+    rc = k.cmd("uzbroj", plik=nazwa + "_B.gcode", tryb="start_o", czas=czas_iso(900), stol_pusty_potwierdzony=True)
+    sprawdz(rc.status_code == 200, "uzbroj C (plik B, przed drukiem): %s" % rc.text)
     time.sleep(1.1)
     upload_kluczem("Orca", nazwa + ".gcode", gcode_dlugi(120), print_=True)
     czekaj(lambda: k.stan_drukarki() == "PRINTING", 60, "druk ze slicera ruszyl")
@@ -999,16 +1005,19 @@ def druk_ze_slicera_z_zadaniami(k, nazwa, znacznik=True):
         czekaj(lambda: (dane_wtyczki().get("druk_w_toku") or {}).get("plik") == nazwa + ".gcode", 10, "znacznik druk_w_toku")
     czekaj(lambda: nazwa + ".gcode" in dane_wtyczki().get("ze_slicera", []), 10, "znacznik ze_slicera")
     time.sleep(1.1)
+    przed = k.stan()["zadania"]
     rb = k.cmd("uzbroj", plik=nazwa + "_B.gcode", tryb="start_o", czas=czas_iso(600), stol_pusty_potwierdzony=True)
-    sprawdz(rb.status_code == 200, "uzbroj B w trakcie druku: %s" % rb.text)
+    sprawdz(rb.status_code == 409 and rb.json()["error"].startswith("trwa druk – stół nie jest pusty"),
+            "1.2.2: uzbroj B w trakcie druku -> 409: %s %s" % (rb.status_code, rb.text))
+    sprawdz(k.stan()["zadania"] == przed, "zadania bez zmian po odmowie")
     time.sleep(3)  # kilka sekund druku
-    return ra.json()["zadanie"]["id"], rb.json()["zadanie"]["id"]
+    return ra.json()["zadanie"]["id"], rc.json()["zadanie"]["id"]
 
 
 def sprawdz_po_przerwaniu(k2, nazwa, ida, idb):
     zad = {z["id"]: z for z in k2.stan()["zadania"]}
     sprawdz(zad[ida]["stan"] == "wstrzymane", "A (uzbrojone przed drukiem) -> wstrzymane: %s" % zad[ida])
-    sprawdz(zad[idb]["stan"] == "wstrzymane", "B (uzbrojone w trakcie druku) -> wstrzymane: %s" % zad[idb])
+    sprawdz(zad[idb]["stan"] == "wstrzymane", "C (uzbrojone przed drukiem, pozniejsza godzina) -> wstrzymane: %s" % zad[idb])
     sprawdz("druk przerwany" in (zad[idb]["przyczyna"] or ""), "przyczyna: %s" % zad[idb]["przyczyna"])
     w = czekaj(lambda: [x for x in WEBHOOK if x["zdarzenie"] == "druk_przerwany"], 15, "webhook druk_przerwany")[-1]
     sprawdz(w["plik"] == nazwa + ".gcode", "webhook plik: %s" % w)
@@ -1043,7 +1052,7 @@ def t24_restart_w_trakcie_druku(k):
     Serwer.start()
     k2 = Klient()
     w = sprawdz_po_przerwaniu(k2, "przerwany_restart", ida, idb)
-    return "zamkniecie: webhooki %s; po starcie: A i B wstrzymane, webhook %s/%s/%s, okienko trwale, ze_slicera zdjety, plik zostaje" % (
+    return "uzbrojenie w trakcie druku 409; zamkniecie: webhooki %s; po starcie: A i C wstrzymane, webhook %s/%s/%s, okienko trwale, ze_slicera zdjety, plik zostaje" % (
         zdarzenia_przy_zamknieciu, w["zdarzenie"], w["czas_startu"], w["czas_wykrycia"]
     ), k2
 
@@ -1059,7 +1068,7 @@ def t25_kill9_w_trakcie_druku(k):
     Serwer.start()
     k2 = Klient()
     w = sprawdz_po_przerwaniu(k2, "przerwany_kill9", ida, idb)
-    return "kill -9: webhooki %s; po starcie: A i B wstrzymane, webhook %s, okienko trwale, ze_slicera zdjety" % (
+    return "uzbrojenie w trakcie druku 409; kill -9: webhooki %s; po starcie: A i C wstrzymane, webhook %s, okienko trwale, ze_slicera zdjety" % (
         zdarzenia_przy_zabiciu, w["zdarzenie"]
     ), k2
 
@@ -1101,6 +1110,124 @@ def t26_restart_bez_druku(k):
     return "CANCELLED i DONE kasuja znacznik; restart bez druku: zadanie uzbrojone, bez webhooka i okienka", k2
 
 
+# ----------------------------------------------------------------------------- 1.2.2: blokada potwierdzenia stolu w trakcie druku
+
+BLOKADA = "trwa druk – stół nie jest pusty"
+
+
+def odmowa(k, zid, plik_kolejki, gdzie):
+    """uzbroj i potwierdz -> 409 z komunikatem blokady; zadania bez zmian. Zwraca tekst bledu."""
+    przed = k.stan()["zadania"]
+    r1 = k.cmd("uzbroj", plik=plik_kolejki, tryb="start_o", czas=czas_iso(600), stol_pusty_potwierdzony=True)
+    r2 = k.cmd("potwierdz", id=zid, czas=czas_iso(600), stol_pusty_potwierdzony=True)
+    r3 = k.cmd("uzbroj", plik=plik_kolejki, tryb="teraz", stol_pusty_potwierdzony=True)
+    po = k.stan()
+    for r, n in ((r1, "uzbroj start_o"), (r2, "potwierdz"), (r3, "uzbroj teraz")):
+        sprawdz(r.status_code == 409 and r.json().get("error", "").startswith(BLOKADA),
+                "%s: %s -> %s %s" % (gdzie, n, r.status_code, r.text))
+    # potwierdzenie_wazne jest liczone na biezaco (zmienia sie w chwili startu druku) - porownujemy zapisane pola
+    bez = lambda lista: [{x: v for x, v in z.items() if x != "potwierdzenie_wazne"} for z in lista]  # noqa: E731
+    sprawdz(bez(po["zadania"]) == bez(przed), "%s: zadania bez zmian" % gdzie)
+    sprawdz((po["blokada_stolu"] or "").startswith(BLOKADA), "%s: blokada_stolu w GET: %s" % (gdzie, po["blokada_stolu"]))
+    return r2.json()["error"]
+
+
+def przyjete(k, zid, gdzie):
+    r = k.cmd("potwierdz", id=zid, czas=czas_iso(600), stol_pusty_potwierdzony=True)
+    sprawdz(r.status_code == 200 and r.json()["zadanie"]["stan"] == "uzbrojone", "%s: potwierdz -> %s %s" % (gdzie, r.status_code, r.text))
+    sprawdz(k.stan()["blokada_stolu"] is None, "%s: blokada_stolu pusta" % gdzie)
+    return r
+
+
+def t27_blokada_stolu_stany(k):
+    """1.2.2: potwierdz/uzbroj -> 409 w sciezce startu, Printing, Paused, Cancelling; po CANCELLED, FAILED, DONE -> przyjete."""
+    drukarka_wylaczona(k)
+    for z in k.stan()["powiadomienia"]:
+        k.cmd("zamknij_powiadomienie", id=z["id"])
+    k.upload("blok_zad.gcode", gcode_krotki(), sciezka="kolejka")
+    k.upload("blok_inne.gcode", gcode_krotki(), sciezka="kolejka")
+    r = k.cmd("uzbroj", plik="blok_zad.gcode", tryb="start_o", czas=czas_iso(600), stol_pusty_potwierdzony=True)
+    zid = r.json()["zadanie"]["id"]
+    sprawdz(k.stan()["blokada_stolu"] is None, "bez druku: brak blokady")
+    wyniki = []
+    # sciezka startu wtyczki (wlaczanie zasilania, czekanie 5 s, laczenie) - drukarka jeszcze nie drukuje
+    k.upload("blok_druk.gcode", gcode_dlugi(60), print_=True)
+    czekaj(lambda: k.stan()["start_w_toku"], 3, "sciezka startu")
+    sprawdz(k.stan_drukarki() not in ("PRINTING", "STARTING"), "jeszcze nie drukuje")
+    wyniki.append("start: " + odmowa(k, zid, "blok_inne.gcode", "sciezka startu"))
+    czekaj(lambda: k.stan_drukarki() == "PRINTING", 40, "druk")
+    wyniki.append("druk: " + odmowa(k, zid, "blok_inne.gcode", "Printing"))
+    k.job("pause")
+    czekaj(lambda: k.stan_drukarki() == "PAUSED", 20, "pauza")
+    wyniki.append("pauza: " + odmowa(k, zid, "blok_inne.gcode", "Paused"))
+    k.post("/api/job", json={"command": "pause", "action": "resume"})
+    czekaj(lambda: k.stan_drukarki() == "PRINTING", 20, "wznowienie")
+    # CANCELLED; probujemy trafic w stan Cancelling (Virtual Printer zwykle przechodzi go w ulamku sekundy)
+    k.job("cancel")
+    t0 = time.time()
+    w_cancelling = None
+    while time.time() - t0 < 5:
+        sid = k.stan_drukarki()
+        if sid == "CANCELLING":
+            w_cancelling = odmowa(k, zid, "blok_inne.gcode", "Cancelling")
+            break
+        if sid == "OPERATIONAL":
+            break
+    wyniki.append("cancelling: " + (w_cancelling or "stan nie zlapany (za krotki)"))
+    czekaj(lambda: k.stan_drukarki() == "OPERATIONAL" and dane_wtyczki().get("druk_w_toku") is None, 30, "po anulowaniu")
+    przyjete(k, zid, "po PRINT_CANCELLED")
+    # FAILED: rozlaczenie drukarki w trakcie druku
+    WEBHOOK.clear()
+    k.upload("blok_fail.gcode", gcode_dlugi(60), print_=True)
+    czekaj(lambda: k.stan_drukarki() == "PRINTING", 30, "druk do FAILED")
+    odmowa(k, zid, "blok_inne.gcode", "Printing (przed FAILED)")
+    k.post("/api/connection", json={"command": "disconnect"})
+    w = czekaj(lambda: [x for x in WEBHOOK if x["zdarzenie"] == "druk_anulowany" and (x["przyczyna"] or "").startswith("nieudany")],
+               20, "PRINT_FAILED (webhook druk_anulowany 'nieudany')")
+    czekaj(lambda: dane_wtyczki().get("druk_w_toku") is None, 10, "znacznik skasowany po FAILED")
+    przyjete(k, zid, "po PRINT_FAILED")
+    # DONE
+    k.cmd("wlacz")
+    czekaj(lambda: k.stan_drukarki() == "OPERATIONAL", 40, "ponowne polaczenie")
+    mesh = k.stan()["mesh"]["licznik"]
+    k.upload("blok_done.gcode", gcode_krotki(), print_=True)
+    czekaj(lambda: k.stan()["mesh"]["licznik"] == mesh + 1, 60, "PRINT_DONE")
+    czekaj(lambda: dane_wtyczki().get("druk_w_toku") is None and k.stan_drukarki() == "OPERATIONAL", 20, "po DONE")
+    przyjete(k, zid, "po PRINT_DONE")
+    r = k.cmd("uzbroj", plik="blok_inne.gcode", tryb="start_o", czas=czas_iso(600), stol_pusty_potwierdzony=True)
+    sprawdz(r.status_code == 200, "uzbroj po DONE: %s" % r.text)
+    for z in k.stan()["zadania"]:
+        k.cmd("anuluj", id=z["id"])
+    return "; ".join(wyniki) + "; FAILED: %s; po CANCELLED/FAILED/DONE przyjete" % w[-1]["przyczyna"]
+
+
+def t28_scenariusz_2231_niemozliwy(k):
+    """1.2.2: potwierdzenie w trakcie druku -> koniec druku -> start zadania: niemozliwe (odmowa, nic nie startuje)."""
+    drukarka_wylaczona(k)
+    k.upload("noc.gcode", gcode_krotki(), sciezka="kolejka")
+    k.upload("wstrz.gcode", gcode_krotki(), sciezka="kolejka")
+    # zadanie wstrzymane: uzbrojone, potem inny druk
+    r = k.cmd("uzbroj", plik="wstrz.gcode", tryb="start_o", czas=czas_iso(600), stol_pusty_potwierdzony=True)
+    zid = r.json()["zadanie"]["id"]
+    k.upload("trwa.gcode", gcode_dlugi(15), print_=True)
+    czekaj(lambda: k.stan_drukarki() == "PRINTING", 40, "druk")
+    # w trakcie druku: uzbrojenie na godzine tuz po koncu druku i ponowne potwierdzenie - odmowa
+    r1 = k.cmd("uzbroj", plik="noc.gcode", tryb="start_o", czas=czas_iso(30), stol_pusty_potwierdzony=True)
+    r2 = k.cmd("potwierdz", id=zid, czas=czas_iso(30), stol_pusty_potwierdzony=True)
+    sprawdz(r1.status_code == 409 and r2.status_code == 409, "odmowa w trakcie druku: %s %s" % (r1.status_code, r2.status_code))
+    czekaj(lambda: k.stan()["mesh"]["licznik"] >= 0 and k.stan_drukarki() == "OPERATIONAL", 60, "koniec druku")
+    start_po = dane_wtyczki().get("ostatni_start_druku")
+    time.sleep(40)  # minela godzina, na ktora probowano uzbroic
+    sprawdz(dane_wtyczki().get("ostatni_start_druku") == start_po, "po koncu druku nic nie wystartowalo")
+    sprawdz(os.path.exists(os.path.join(UPLOADS, "kolejka", "noc.gcode")), "noc.gcode nadal w kolejce")
+    zad = [z for z in k.stan()["zadania"] if z["plik"] == "kolejka/noc.gcode"]
+    sprawdz(not zad, "zadanie noc.gcode nie powstalo")
+    z = [z for z in k.stan()["zadania"] if z["id"] == zid][0]
+    sprawdz(z["stan"] == "wstrzymane" or not z["potwierdzenie_wazne"], "wstrz.gcode nie ma waznego potwierdzenia: %s" % z)
+    k.cmd("anuluj", id=zid)
+    return "uzbroj i potwierdz w trakcie druku -> 409; 40 s po koncu druku nic nie wystartowalo, noc.gcode w kolejce"
+
+
 TESTY = [
     t01_upload_start_wylaczona,
     t02_upload_bez_startu_wylaczona,
@@ -1129,6 +1256,8 @@ TESTY = [
     t24_restart_w_trakcie_druku,
     t25_kill9_w_trakcie_druku,
     t26_restart_bez_druku,
+    t27_blokada_stolu_stany,
+    t28_scenariusz_2231_niemozliwy,
 ]
 
 
