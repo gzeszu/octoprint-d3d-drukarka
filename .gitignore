@@ -13,3 +13,5 @@ build/
 *.3mf
 *.gcode
 .env
+# ustawienia lokalne (adres IP Pi do publikacji instrukcji) - tylko na claude-server
+lokalne.ini
