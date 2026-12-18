@@ -5,6 +5,7 @@ Zastepuje PSU Control + PSU Control - RPi.GPIO, Filament Sensor Simplified i Pri
 Specyfikacja: wtyczka-psu-czujnik-v2.md (projekt Druk 3d), zlecenie D3D-20261202-1020.
 1.2.1 (zlecenie D3D-20261203-2231): druk przerwany bez zdarzenia konca -> zadania wstrzymane.
 1.2.2 (zlecenie D3D-20261204-1113): potwierdzenie stolu i uzbrajanie zablokowane w trakcie druku (HTTP 409).
+1.2.3 (zlecenie D3D-20261218-1625): aktualizacje przez Software Update z GitHub Releases.
 
 Wzory (pomysly, nie kopiowany kod): kantlivelong/OctoPrint-PSUControl (AGPLv3),
 jescholl/OctoPrint-PSUControl (AGPLv3; wlacz -> polacz -> czekaj -> start po uploadzie),
@@ -1446,6 +1447,27 @@ class D3dDrukarkaPlugin(
             return flask.make_response(flask.jsonify(error=str(e)), 500)
         return flask.make_response(flask.jsonify(error="nieznana komenda"), 400)
 
+    # ------------------------------------------------------------------ Software Update (od 1.2.3)
+
+    def get_update_information(self):
+        """Hook octoprint.plugin.softwareupdate.check_config: nowe wersje z GitHub Releases.
+
+        github_release czyta /releases (nie same tagi); {target_version} = nazwa tagu (np. v1.2.3).
+        Paczka d3d_drukarka.zip jest załącznikiem Release tworzonym przez GitHub Actions
+        (.github/workflows/wydanie.yml). Repo publiczne - bez tokenu.
+        """
+        return {
+            "d3d_drukarka": {
+                "displayName": __plugin_name__,
+                "displayVersion": self._plugin_version,
+                "type": "github_release",
+                "user": "gzeszu",
+                "repo": "octoprint-d3d-drukarka",
+                "current": self._plugin_version,
+                "pip": "https://github.com/gzeszu/octoprint-d3d-drukarka/releases/download/{target_version}/d3d_drukarka.zip",
+            }
+        }
+
 
 __plugin_name__ = "D3D Drukarka"
 __plugin_pythoncompat__ = ">=3.9,<4"
@@ -1460,4 +1482,5 @@ def __plugin_load__():
         "octoprint.comm.protocol.gcode.queuing": __plugin_implementation__.hook_gcode_queuing,
         "octoprint.server.api.before_request": __plugin_implementation__.hook_before_request,
         "octoprint.server.api.after_request": __plugin_implementation__.hook_after_request,
+        "octoprint.plugin.softwareupdate.check_config": __plugin_implementation__.get_update_information,
     }

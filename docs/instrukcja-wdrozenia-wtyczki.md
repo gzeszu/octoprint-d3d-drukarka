@@ -1,6 +1,6 @@
-# Instrukcja wdrożenia: wtyczka „D3D Drukarka” 1.2.2 + synchronizacja G-code
+# Instrukcja wdrożenia: wtyczka „D3D Drukarka” 1.2.3 + synchronizacja G-code
 
-Wersja: 2026-12-04b (dla wtyczki 1.2.2) · zlecenia D3D-20261202-1020, D3D-20261203-1645, D3D-20261203-2231, D3D-20261204-1113 · przygotował: Claude Code (CC) na claude-server
+Wersja: 2026-12-18 (dla wtyczki 1.2.3) · zlecenia D3D-20261202-1020, D3D-20261203-1645, D3D-20261203-2231, D3D-20261204-1113, D3D-20261218-1625 · przygotował: Claude Code (CC) na claude-server
 Dotyczy: Raspberry Pi 3 z OctoPi 1.1.0 (Raspbian 12 Bookworm, jądro 6.6.51, Python 3.11.2, OctoPrint 2.0.2 w `~/oprint`), Ender 3 V2.
 Pi: użytkownik `gzeszu`, adres `<adres-IP-Pi>`.
 
@@ -11,18 +11,25 @@ Pi: użytkownik `gzeszu`, adres `<adres-IP-Pi>`.
 | 2026-12-03b | wtyczka 1.2.0: pliki ze slicera (klucze aplikacji „Orca”, „Cura”) same trafiają do `kolejka`, gdy nie wystartują; udany wydruk prosto ze slicera → `wydrukowane`; przyciski „Przenieś do kolejki”/„Zostaw” usunięte; A1 pkt 6 (nazwy kluczy), R1 nowy opis, testy R3 i R4 |
 | 2026-12-04 | wtyczka 1.2.1: druk przerwany bez zakończenia (zanik prądu, restart lub awaria OctoPrint w trakcie druku) → wszystkie zadania uzbrojone wstrzymane, okienko „Druk przerwany – sprawdź stół”, webhook `druk_przerwany` (A9, A10); test R5; wiersz w części D; aktualizacja z 1.2.0 w A5 |
 | 2026-12-04b | wtyczka 1.2.2: potwierdzenie pustego stołu i uzbrajanie zablokowane w trakcie druku (przyciski w zakładce Kolejka nieaktywne, API → HTTP 409); A5 (plik 1.2.2), opis w A8 i test R6, A10 (409 i warunki, pole `blokada_stolu`), część D |
+| 2026-12-18 | wtyczka 1.2.3: aktualizacje przez **Software Update** z GitHub Releases; A5 = instalacja „…from URL” prosto z GitHuba (zip z `gcode-cc` jako droga zapasowa A5z); nowy krok A5a (aktualizacje); część D |
 
-Pliki (folder Dysku `AI/wspolne/druk/gcode-cc`):
-- `d3d_drukarka-1.2.2.zip` — wtyczka (instalujesz w OctoPrint); wersji 1.1.0, 1.2.0 i 1.2.1 nie instaluj (1.2.2 zawiera wszystkie wcześniejsze zmiany),
-- `sync-gcode-pi.zip` — skrypt synchronizacji Dysk → Pi + timer systemd (bez zmian względem 2026-12-02),
-- ten plik.
+Skąd brać wtyczkę:
+- **GitHub (droga główna, od 1.2.3)** — repozytorium `gzeszu/octoprint-d3d-drukarka`, zakładka Releases; plik `d3d_drukarka.zip` przy każdej wersji. Adres najnowszej wersji (do kroku A5): `https://github.com/gzeszu/octoprint-d3d-drukarka/releases/latest/download/d3d_drukarka.zip`. Działa, gdy repozytorium jest **publiczne**.
+- **Dysk (droga zapasowa)** — folder `AI/wspolne/druk/gcode-cc`:
+  - `d3d_drukarka-1.2.3.zip` — wtyczka (ta sama zawartość co `d3d_drukarka.zip` z GitHuba); starszych wersji nie instaluj (1.2.3 zawiera wszystkie wcześniejsze zmiany),
+  - `sync-gcode-pi.zip` — skrypt synchronizacji Dysk → Pi + timer systemd (bez zmian względem 2026-12-02),
+  - ten plik.
 
-Sumy kontrolne sha256 są w odpowiedzi CC (ODP) w skrzynce. Sprawdzisz je w PowerShellu na Windows:
+Sumy kontrolne sha256 są w odpowiedzi CC (ODP) w skrzynce. Plik z Dysku sprawdzisz w PowerShellu na Windows:
 ```
-Get-FileHash .\d3d_drukarka-1.2.2.zip -Algorithm SHA256
+Get-FileHash .\d3d_drukarka-1.2.3.zip -Algorithm SHA256
 Get-FileHash .\sync-gcode-pi.zip -Algorithm SHA256
 ```
 Wynik musi być identyczny z sumą w ODP (wielkość liter nie ma znaczenia).
+
+Słowa z GitHuba:
+- **Release (wydanie)** — opublikowana wersja w repozytorium (np. `v1.2.3`) z dołączonym plikiem `d3d_drukarka.zip`. Tworzy ją automat GitHub Actions po wypchnięciu tagu wersji.
+- **Software Update** — wbudowana wtyczka OctoPrint, która sprawdza, czy są nowe wersje OctoPrint i wtyczek, i instaluje je jednym kliknięciem.
 
 Słowniczek:
 - **SSH** — zdalny terminal na Pi: z PowerShella `ssh gzeszu@<adres-IP-Pi>`.
@@ -95,13 +102,36 @@ Settings → **Plugin Manager**. Przy każdej z wtyczek kliknij przełącznik (i
 
 Nie klikaj kosza (odinstalowania) — zostają do ewentualnego powrotu. OctoPrint poprosi o restart — zrobisz go po kroku A5.
 
-### A5. Instalacja wtyczki z pliku
-1. Skopiuj `d3d_drukarka-1.2.2.zip` z Dysku na Windows.
-2. OctoPrint → Settings → **Plugin Manager** → **+ Get More…** → sekcja **…from an uploaded file** → **Browse…** → wybierz `d3d_drukarka-1.2.2.zip` → **Install**.
-3. Poczekaj na komunikat o udanej instalacji. Instalator sam pobiera bibliotekę **lgpio** (konkretny plik dla Pi 3 / Python 3.11 z PyPI, z kontrolą sumy) — Pi potrzebuje do tego internetu.
-4. **Restart OctoPrint**: menu **System** (w OctoPrint 2.0 w stopce strony, na dole po prawej) → **Restart OctoPrint**. Uwaga: ikona ⏻ w górnym pasku to po restarcie przycisk zasilania drukarki z nowej wtyczki, nie menu systemowe.
+### A5. Instalacja wtyczki z adresu URL (GitHub)
+1. OctoPrint → Settings → **Plugin Manager** → **+ Get More…** → sekcja **…from URL** → wklej adres:
+   ```
+   https://github.com/gzeszu/octoprint-d3d-drukarka/releases/latest/download/d3d_drukarka.zip
+   ```
+   → **Install**. (`latest` = zawsze najnowsza opublikowana wersja; GitHub sam przekieruje do pliku wersji, np. `v1.2.3`.)
+2. Poczekaj na komunikat o udanej instalacji. Instalator sam pobiera bibliotekę **lgpio** (konkretny plik dla Pi 3 / Python 3.11 z PyPI, z kontrolą sumy) — Pi potrzebuje do tego internetu.
+3. **Restart OctoPrint**: menu **System** (w OctoPrint 2.0 w stopce strony, na dole po prawej) → **Restart OctoPrint**. Uwaga: ikona ⏻ w górnym pasku to po restarcie przycisk zasilania drukarki z nowej wtyczki, nie menu systemowe.
+4. Sprawdzenie: Settings → Plugin Manager → przy „D3D Drukarka” wersja **1.2.3** (albo nowsza).
 
-Jeśli 1.2.0 albo 1.2.1 jest już zainstalowana: ten sam krok A5 z plikiem 1.2.2 (instaluje się na miejsce starszej), potem restart; kroków A1–A4 nie powtarzasz. Dane wtyczki (zadania, licznik mesha, okienka) zostają. Aktualizuj, gdy nic nie drukuje.
+Jeśli instalacja z adresu kończy się błędem `404` — repozytorium nie jest jeszcze publiczne albo nie ma jeszcze żadnego wydania; użyj drogi zapasowej A5z.
+
+### A5z. Droga zapasowa: instalacja z pliku z Dysku
+1. Skopiuj `d3d_drukarka-1.2.3.zip` z folderu `gcode-cc` na Windows i sprawdź sumę (początek instrukcji).
+2. OctoPrint → Settings → **Plugin Manager** → **+ Get More…** → sekcja **…from an uploaded file** → **Browse…** → wybierz `d3d_drukarka-1.2.3.zip` → **Install**.
+3. Dalej jak A5 pkt 2–4.
+
+Jeśli starsza wersja wtyczki jest już zainstalowana: A5 albo A5z instaluje nową na miejsce starszej, potem restart; kroków A1–A4 nie powtarzasz. Dane wtyczki (zadania, licznik mesha, okienka) zostają. Aktualizuj, gdy nic nie drukuje.
+
+### A5a. Aktualizacje przez Software Update (od 1.2.3)
+Od wersji 1.2.3 wtyczka zgłasza się do wbudowanej wtyczki **Software Update**: OctoPrint sam sprawdza na GitHubie, czy jest nowsze wydanie.
+1. Gdy jest nowa wersja, OctoPrint pokazuje powiadomienie „Update Available” z pozycją **D3D Drukarka** (wersja zainstalowana → nowa). Ręcznie: Settings → **Software Update** → przycisk odświeżania (**Check for updates**, ikona strzałek).
+2. Kliknij **Update now** (w powiadomieniu albo w Settings → Software Update) i potwierdź. OctoPrint pobiera `d3d_drukarka.zip` z wydania na GitHubie i instaluje go.
+3. Po komunikacie o udanej aktualizacji — **Restart OctoPrint** (menu System), jeśli OctoPrint nie zrobi go sam.
+4. Sprawdzenie: Settings → Plugin Manager → nowa wersja przy „D3D Drukarka”.
+
+Uwagi:
+- Aktualizuj, gdy nic nie drukuje — w trakcie druku OctoPrint odkłada aktualizację do końca wydruku.
+- Software Update widzi tylko opublikowane wydania (nie szkice i nie wersje testowe „pre-release”) i działa tylko przy **publicznym** repozytorium.
+- Gdy GitHub jest niedostępny, aktualizację zrobisz drogą zapasową A5z (plik `d3d_drukarka-<wersja>.zip` w `gcode-cc`).
 
 ### A6. Sprawdzenie lgpio (jedna komenda, SSH)
 ```
@@ -351,4 +381,6 @@ W razie problemów — przywróć kopię z kroku A2 (Backup & Restore → Restor
 | Okienko „Druk przerwany – sprawdź stół” po starcie OctoPrint | poprzedni druk nie został zakończony (zanik prądu, restart, awaria); zdejmij niedokończony wydruk, potwierdź zadania od nowa, **Zamknij** okienko; przyczyna zamknięcia: `grep -i "shutting down\|Starting OctoPrint" ~/.octoprint/logs/octoprint.log \| tail` |
 | Nie da się zapisać czasu w ustawieniach | wartość spoza zakresu (5–60 s, 30–180 s, 5–240 min) — popraw i „Save” |
 | Synchronizacja nic nie dodaje | `python3 "$HOME/d3d-sync/d3d-sync-gcode.py" --sprawdz`, `journalctl -u d3d-sync-gcode.service` |
+| Instalacja z adresu URL (A5): błąd `404` / `HTTP error` | repozytorium nie jest publiczne albo brak wydania — droga zapasowa A5z; Pi musi mieć internet |
+| Software Update nie pokazuje D3D Drukarka albo „Unknown” / błąd sprawdzania | wtyczka starsza niż 1.2.3 (zainstaluj 1.2.3 przez A5/A5z); repozytorium nie jest publiczne; limit zapytań GitHuba (60 na godzinę z jednego adresu) — spróbuj za godzinę; log: `grep -i "d3d_drukarka\|github" ~/.octoprint/logs/octoprint.log \| tail` |
 | `invalid_grant` w logu synchronizacji | B3 → `rclone config reconnect gdrive-gcode:` (z tunelem SSH) |

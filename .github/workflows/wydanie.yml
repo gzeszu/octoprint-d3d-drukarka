@@ -1,0 +1,49 @@
+# Wydanie wtyczki: po wypchnięciu tagu vX.Y.Z buduje paczkę (pakuj.py) i tworzy GitHub Release
+# (nie szkic, nie prerelease) z załącznikiem o stałej nazwie d3d_drukarka.zip.
+# Z tego załącznika korzystają: OctoPrint Software Update (hook check_config, typ github_release)
+# i pierwsza instalacja „…from URL” (releases/latest/download/d3d_drukarka.zip).
+# Uprawnienia: tylko contents: write; jedyny token to wbudowany, automatyczny GITHUB_TOKEN.
+name: Wydanie
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: write
+
+jobs:
+  wydanie:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pobranie kodu z tagu
+        uses: actions/checkout@v4
+
+      - name: Zgodnosc tagu z wersja wtyczki
+        run: |
+          WERSJA=$(python3 -I -c 'import re; print(re.search(r"version=\"([^\"]+)\"", open("d3d_drukarka/setup.py", encoding="utf-8").read()).group(1))')
+          echo "tag: ${GITHUB_REF_NAME}, wersja w setup.py: ${WERSJA}"
+          if [ "${GITHUB_REF_NAME}" != "v${WERSJA}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} nie zgadza sie z wersja wtyczki ${WERSJA} (d3d_drukarka/setup.py) - przerwano."
+            exit 1
+          fi
+          echo "WERSJA=${WERSJA}" >> "${GITHUB_ENV}"
+
+      - name: Paczka (pakuj.py)
+        run: |
+          python3 -I pakuj.py
+          cp "dist/d3d_drukarka-${WERSJA}.zip" dist/d3d_drukarka.zip
+          sha256sum dist/d3d_drukarka.zip "dist/d3d_drukarka-${WERSJA}.zip"
+
+      - name: GitHub Release z d3d_drukarka.zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTATKI=$(grep -m1 "^${WERSJA}:" d3d_drukarka/README.md || true)
+          [ -n "${NOTATKI}" ] || NOTATKI="Wtyczka D3D Drukarka ${WERSJA}."
+          printf '%s\n\nOpis wszystkich wersji: d3d_drukarka/README.md\n' "${NOTATKI}" > notatki.md
+          gh release create "${GITHUB_REF_NAME}" dist/d3d_drukarka.zip \
+            --verify-tag --latest \
+            --title "D3D Drukarka ${WERSJA}" \
+            --notes-file notatki.md

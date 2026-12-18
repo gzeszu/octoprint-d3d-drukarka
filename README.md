@@ -10,8 +10,18 @@ Wtyczka OctoPrint **D3D Drukarka** (zasilanie przez przekaźnik, czujnik filamen
 | `docs/instrukcja-wdrozenia-wtyczki.md` | instrukcja wdrożenia; zamiast adresu IP Pi znacznik `<adres-IP-Pi>` |
 | `publikuj_instrukcje.py` | wersja instrukcji dla użytkownika (z adresem Pi z `lokalne.ini`) do `dist/` |
 | `.gitleaks.toml` | reguły skanu tajnych danych |
+| `.github/workflows/wydanie.yml` | GitHub Actions: po tagu `vX.Y.Z` Release z `d3d_drukarka.zip` |
 
-Instalacja na Pi: z paczki `.zip` (OctoPrint → Plugin Manager → „…from an uploaded file”), według instrukcji wdrożenia w folderze `gcode-cc` na Dysku. Paczki `.zip`, pliki `.gcode`, `.3mf` i środowiska testowe nie trafiają do repo (`.gitignore`).
+Instalacja na Pi (od 1.2.3): OctoPrint → Plugin Manager → „…from URL” `https://github.com/gzeszu/octoprint-d3d-drukarka/releases/latest/download/d3d_drukarka.zip`; kolejne wersje przez OctoPrint → Software Update. Droga zapasowa: paczka `d3d_drukarka-<wersja>.zip` z folderu `gcode-cc` na Dysku („…from an uploaded file”). Szczegóły: instrukcja wdrożenia. Paczki `.zip`, pliki `.gcode`, `.3mf` i środowiska testowe nie trafiają do repo (`.gitignore`).
+
+## Wydanie nowej wersji
+
+1. Wersja w `d3d_drukarka/setup.py` i wpis `X.Y.Z: …` na początku listy zmian w `d3d_drukarka/README.md` (z niego powstaje opis wydania).
+2. Testy (niżej), commit, `git push origin main`.
+3. `git tag -a vX.Y.Z -m "…"` i `git push origin vX.Y.Z`.
+4. GitHub Actions (`.github/workflows/wydanie.yml`) sprawdza, że tag = `v` + wersja z `setup.py` (inaczej przerywa), buduje paczkę `pakuj.py` i tworzy Release (nie szkic, nie pre-release) z załącznikiem `d3d_drukarka.zip`. Uprawnienia tylko `contents: write`, jedyny token to wbudowany `GITHUB_TOKEN`.
+5. OctoPrint na Pi widzi nową wersję w Software Update (hook `octoprint.plugin.softwareupdate.check_config`, typ `github_release`).
+6. Paczkę `dist/d3d_drukarka-X.Y.Z.zip` z claude-server zapisuje się też do `gcode-cc` (droga zapasowa).
 
 ## Budowanie paczki
 
@@ -31,6 +41,9 @@ $PY -I testy/test_integracja.py              # albo wybrane: ... t24 t25
 $PY -I testy/test_blokada_stany.py
 $PY -I testy/test_ui.py; $PY -I testy/test_ui_przerwany.py; $PY -I testy/test_ui_blokada.py
 $PY -I testy/test_sync.py
+$PY -I testy/test_wydanie.py                 # workflow wydania lokalnie (atrapa gh)
+$PY -I testy/test_aktualizacja.py            # instalacja z URL + Software Update z atrapą GitHuba (testy/atrapa_github.py);
+$PY -I testy/instaluj_zip.py <wersja>        #   po nim przywrócenie bieżącej wersji w venv
 ~/AI/test/srodowisko/octoprint-2.0.2/venv/bin/vermin --target=3.11- --no-tips --eval-annotations d3d_drukarka/octoprint_d3d_drukarka/
 ```
 
